@@ -138,6 +138,7 @@ Blockly.Arduino.init = function(workspace) {
   Blockly.Arduino.definitions_ = Object.create(null);
   // Create a dictionary of variables
   Blockly.Arduino.variables_ = Object.create(null);
+  Blockly.Arduino.assignedVariables_ = Object.create(null);
   // Create a dictionary of functions from the code generator
   Blockly.Arduino.codeFunctions_ = Object.create(null);
   // Create a dictionary of functions created by the user
@@ -166,11 +167,14 @@ Blockly.Arduino.init = function(workspace) {
 	if (varsWithTypes[varName]) {
 		if (varsWithTypes[varName].arrayType) {
 			  var varType = Blockly.Arduino.recurseArrayType(varName, varsWithTypes);
-			  Blockly.Arduino.addVariable(varName,
-					  varType 
-					  + ' '
-					  + Blockly.Arduino.variableDB_.getName(varName, Blockly.Variables.NAME_TYPE)
-					  + ';');
+			  var name = Blockly.Arduino.variableDB_.getName(varName, Blockly.Variables.NAME_TYPE);
+			  // C++ array dimensions follow the identifier, including nested dimensions.
+			  var dimensions = varType.indexOf('[');
+			  if (dimensions < 0) {
+			    dimensions = varType.length;
+			  }
+			  Blockly.Arduino.addVariable(varName, varType.slice(0, dimensions)
+			      + ' ' + name + varType.slice(dimensions) + ';');
 		} else {
 			Blockly.Arduino.addVariable(varName,
 					Blockly.Arduino.getArduinoType_(varsWithTypes[varName])
@@ -305,6 +309,7 @@ Blockly.Arduino.finish = function(code) {
   }
 
   // Clean up temporary data
+  delete Blockly.Arduino.assignedVariables_;
   delete Blockly.Arduino.includes_;
   delete Blockly.Arduino.definitions_;
   delete Blockly.Arduino.codeFunctions_;
