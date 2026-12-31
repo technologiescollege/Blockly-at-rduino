@@ -40,9 +40,35 @@ Blockly.Arduino['variables_set_type'] = function(block) {
   return [code, Blockly.Arduino.ORDER_ATOMIC];
 };
 
+Blockly.Arduino.isArrayLiteral_ = function(block) {
+  if (block.type !== 'array_create_with') {
+    return block.type === 'math_number' || block.type === 'logic_boolean' || block.type === 'text';
+  }
+  for (var i = 0; i < block.itemCount_; i++) {
+    var element = block.getInputTargetBlock('ADD' + i);
+    if (!element || !Blockly.Arduino.isArrayLiteral_(element)) {
+      return false;
+    }
+  }
+  return block.itemCount_ > 0;
+};
+
 Blockly.Arduino['variables_set'] = function(block) {
   var argument0 = Blockly.Arduino.valueToCode(block, 'VALUE', Blockly.Arduino.ORDER_ASSIGNMENT) || '0';
-  var varName = Blockly.Arduino.variableDB_.getName(block.getFieldValue('VAR'), Blockly.Variables.NAME_TYPE);
+  var key = block.getFieldValue('VAR');
+  var varName = Blockly.Arduino.variableDB_.getName(key, Blockly.Variables.NAME_TYPE);
+  // A prior conditional or dynamic write must stay before any later assignment.
+  var firstWrite = !Blockly.Arduino.assignedVariables_[varName];
+  Blockly.Arduino.assignedVariables_[varName] = true;
+  var value = block.getInputTargetBlock('VALUE');
+  if (firstWrite && value && value.type === 'array_create_with' && !block.getParent()) {
+    var declaration = Blockly.Arduino.variables_[key];
+    if (declaration && declaration.slice(-2) === '];' &&
+        Blockly.Arduino.isArrayLiteral_(value)) {
+      Blockly.Arduino.addVariable(key, declaration.slice(0, -1) + ' = ' + argument0 + ';', true);
+      return '';
+    }
+  }
   var code = varName + ' = ' + argument0 + ';\n';
   return code;
 };
